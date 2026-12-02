@@ -1,0 +1,20 @@
+[
+  {
+    "name": "supported",
+    "reference": "Customers may return unused items within 30 days of purchase.",
+    "answer": "You may return unused items within 30 days of purchase.",
+    "expected": ["supported"]
+  },
+  {
+    "name": "not supported by the policy",
+    "reference": "Customers may return unused items within 30 days of purchase.",
+    "answer": "The company reimburses return shipping costs.",
+    "expected": ["not_found"]
+  },
+  {
+    "name": "mixed answer",
+    "reference": "Customers may return unused items within 30 days of purchase.",
+    "answer": "You may return unused items within 30 days of purchase. We also reimburse return shipping costs.",
+    "expected": ["supported", "not_found"]
+  }
+]
