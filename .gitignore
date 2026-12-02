@@ -1,3 +1,5 @@
 __pycache__/
 *.py[cod]
 .venv/
+config.bat
+node_modules
