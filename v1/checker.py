@@ -9,24 +9,50 @@ import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from negspacy.termsets import termset
+from spacy.lang.en import English
+from spacy.lang.en.stop_words import STOP_WORDS
+from spacy.matcher import PhraseMatcher
+
 
 SUPPORTED_THRESHOLD = 0.75
 UNCERTAIN_THRESHOLD = 0.40
 
-# Negation words stay in the token set because they can reverse a policy claim.
-NEGATION_WORDS = {"no", "not", "never", "without", "neither", "nor"}
+_ENGLISH = English()
+_NEGATION_PATTERNS = termset("en").get_patterns()
+_NEGATION_CUES = (
+    _NEGATION_PATTERNS["preceding_negations"]
+    + _NEGATION_PATTERNS["following_negations"]
+)
+
+
+def _phrase_matcher(name: str, phrases: list[str]) -> PhraseMatcher:
+    matcher = PhraseMatcher(_ENGLISH.vocab, attr="LOWER")
+    if phrases:
+        matcher.add(
+            name,
+            [
+                _ENGLISH.make_doc(phrase.lower().replace("n't", " not"))
+                for phrase in phrases
+            ],
+        )
+    return matcher
+
+
+_NEGATION_MATCHER = _phrase_matcher("NEGATION_CUE", _NEGATION_CUES)
+_PSEUDO_NEGATION_MATCHER = _phrase_matcher(
+    "PSEUDO_NEGATION", _NEGATION_PATTERNS["pseudo_negations"]
+)
+# Stop-word filtering must retain every token that appears in a negation cue.
+_NEGATION_TOKENS = {
+    token.lower_
+    for pattern in _NEGATION_CUES
+    for token in _ENGLISH.make_doc(pattern.lower().replace("n't", " not"))
+    if token.is_alpha
+}
 NUMBER_UNITS = {
     "day", "days", "week", "weeks", "month", "months", "year", "years",
     "hour", "hours", "minute", "minutes", "percent", "dollar", "dollars",
-}
-STOP_WORDS = {
-    "a", "an", "the", "and", "or", "but", "if", "then", "while", "for", "of",
-    "to", "from", "with", "in", "on", "at", "by", "as", "is", "are", "was",
-    "were", "be", "been", "being", "it", "its", "this", "that", "these",
-    "those", "you", "your", "we", "our", "they", "their", "he", "she", "who",
-    "which", "what", "can", "could", "may", "might", "must", "should",
-    "would", "will", "do", "does", "did", "have", "has", "had", "after",
-    "before", "up", "upon", "about", "also", "into", "than",
 }
 
 
@@ -54,7 +80,7 @@ def _tokens(text: str) -> set[str]:
     words = re.findall(r"\d+(?:\.\d+)?|[a-z]+", normalized)
     return {
         word for word in words
-        if word not in STOP_WORDS or word in NEGATION_WORDS or word.isdigit()
+        if word not in STOP_WORDS or word in _NEGATION_TOKENS or word.isdigit()
     }
 
 
@@ -72,7 +98,18 @@ def _number_units(text: str) -> set[tuple[str, str]]:
 
 
 def _negation(text: str) -> bool:
-    return bool(_tokens(text) & NEGATION_WORDS)
+    normalized = text.lower().replace("n't", " not")
+    doc = _ENGLISH.make_doc(normalized)
+    pseudo_spans = [
+        (start, end) for _, start, end in _PSEUDO_NEGATION_MATCHER(doc)
+    ]
+    return any(
+        not any(
+            start < pseudo_end and pseudo_start < end
+            for pseudo_start, pseudo_end in pseudo_spans
+        )
+        for _, start, end in _NEGATION_MATCHER(doc)
+    )
 
 
 def check_answer(reference: str, answer: str) -> list[ClaimVerdict]:

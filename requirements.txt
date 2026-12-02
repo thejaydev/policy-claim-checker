@@ -1,0 +1,5 @@
+streamlit>=1.32
+pypdf>=4
+spacy>=3.8,<4
+negspacy>=1.0,<2
+sentence-transformers>=3.0

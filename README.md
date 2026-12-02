@@ -1,41 +1,26 @@
 # Policy claim checker
 
-A small Python CLI that checks each sentence in an AI answer against a policy
-document. It uses word overlap, then checks that numbers, common time/currency
-units, and negation agree.
-It has no third-party dependencies or API calls.
+Check claims in an AI answer against a policy document with the version 2
+checker. It indexes policy passages once, retrieves the best matches for each
+claim, then runs a local NLI model on those passages. The web interface accepts
+PDF, TXT, and Markdown policy files.
 
-## Run it
+## Run the web app
 
-From this directory:
+    python3 -m venv .venv
+    ./.venv/bin/python -m pip install -r requirements.txt
+    ./.venv/bin/streamlit run app.py
 
-    python3 checker.py --reference path/to/policy.txt --answer path/to/answer.txt
+Paste the AI answer, upload a policy file, and select **Check answer**. The
+results show a verdict, correction tags, and cited policy passages for each
+claim. The first check downloads the MiniLM model weights. PDF files need
+selectable text; scanned image PDFs need OCR first.
 
-Add --json for machine-readable output. Each verdict includes the answer
-claim, the closest policy sentence, a word-coverage score, and a short reason.
+Select **Load example test** to fill the form with a built-in policy and a
+mixed answer containing supported and unsupported claims.
 
-To see the three built-in examples:
+## Versions
 
-    python3 run_examples.py
-
-To run the tests:
-
-    python3 -m unittest discover -s tests -v
-
-## Verdicts
-
-- supported: high word coverage, with matching claim numbers and negation.
-- uncertain: some overlap, but the match is weak or a number/negation check failed.
-- not_found: too little word overlap for this checker to find support.
-
-The score is a simple word-coverage ratio, not a probability. not_found means
-the policy did not provide enough matching wording; it does not prove the claim
-is false.
-
-## Limitations and next change
-
-This approach can miss paraphrases that use different words, and it can mistake
-shared vocabulary for support. The negation check only notices whether a
-sentence contains a negation word; it does not understand which phrase that
-word applies to. For a next version, I would replace the overlap heuristic with
-a local entailment model and keep the policy sentence as visible evidence.
+The original word-overlap checker remains in [v1/README.md](v1/README.md) for
+comparison and CLI usage. See [v2/README.md](v2/README.md) for the indexed NLI
+checker details.
